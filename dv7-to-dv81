@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Usage: dv7-to-dv81 movie.mkv   (needs dv7-check in PATH)
+set -euo pipefail
+
+in=${1:?Usage: $0 movie.mkv}
+out=${in%.mkv}.P8.1.mkv
+[[ ! -e $out ]] || { echo "$out already exists" >&2; exit 1; }
+
+dv7-check "$in"
+
+fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate \
+  -of default=nw=1:nk=1 "$in")
+
+# temp video goes next to the output, not in /tmp (it's huge)
+tmp=$(mktemp -d -p "$(dirname "$out")")
+trap 'rm -rf "$tmp"' EXIT
+
+ffmpeg -v error -stats -i "$in" -map 0:v:0 -c:v copy -bsf:v hevc_mp4toannexb -f hevc - |
+  dovi_tool -m 2 convert --discard - -o "$tmp/video.hevc"
+
+# mkvmerge exits 1 for warnings only
+mkvmerge -o "$out" --default-duration "0:${fps}p" "$tmp/video.hevc" -D "$in" || [[ $? -eq 1 ]]
+
+echo "Done: $out"

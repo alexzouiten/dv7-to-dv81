@@ -1,0 +1,5 @@
+#!/bin/sh
+# Host launcher: symlink it as dv7-check and dv7-to-dv81.
+# Only the current folder (and below) is visible to the container.
+exec docker run --rm --init -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
+  dv7-to-dv81 "$(basename "$0")" "$@"

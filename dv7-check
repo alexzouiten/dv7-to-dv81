@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Usage: dv7-check movie.mkv   (exit 0 = profile 7 MEL)
+set -euo pipefail
+
+in=${1:?Usage: $0 movie.mkv}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+ffmpeg -v error -i "$in" -map 0:v:0 -c:v copy -frames:v 1000 \
+  -bsf:v hevc_mp4toannexb -f hevc - | dovi_tool extract-rpu - -o "$tmp/rpu.bin"
+
+dovi_tool info -i "$tmp/rpu.bin" --summary | tee "$tmp/summary.txt"
+
+if grep -q '7 (MEL)' "$tmp/summary.txt"; then
+  echo "OK: MEL, safe to convert."
+else
+  echo "Not profile 7 MEL, stopping." >&2
+  exit 1
+fi
