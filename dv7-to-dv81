@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Usage: dv7-to-dv81 movie.mkv   (needs dv7-check in PATH)
+# Usage: dv7-to-dv81 movie.mkv [output-dir]   (default: ./dv7-to-dv81)
 set -euo pipefail
 
-in=${1:?Usage: $0 movie.mkv}
-out=${in%.mkv}.P8.1.mkv
+in=${1:?Usage: $0 movie.mkv [output-dir]}
+outdir=${2:-./dv7-to-dv81}
+name=$(basename "$in")
+out=$outdir/${name%.mkv}.P8.1.mkv
 [[ ! -e $out ]] || { echo "$out already exists" >&2; exit 1; }
 
 dv7-check "$in"
+mkdir -p "$outdir"
 
 fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate \
   -of default=nw=1:nk=1 "$in")
 
-# temp video goes next to the output, not in /tmp (it's huge)
-tmp=$(mktemp -d -p "$(dirname "$out")")
+# temp video goes in the output dir, not in /tmp (it's huge)
+tmp=$(mktemp -d -p "$outdir")
 trap 'rm -rf "$tmp"' EXIT
 
 ffmpeg -v error -stats -i "$in" -map 0:v:0 -c:v copy -bsf:v hevc_mp4toannexb -f hevc - |

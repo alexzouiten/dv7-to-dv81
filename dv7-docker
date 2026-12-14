@@ -1,5 +1,18 @@
 #!/bin/sh
 # Host launcher: symlink it as dv7-check and dv7-to-dv81.
-# Only the current folder (and below) is visible to the container.
-exec docker run --rm --init -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
-  dv7-to-dv81 "$(basename "$0")" "$@"
+# The container sees the current folder, plus the output folder if given.
+name=$(basename "$0")
+out=
+
+if [ "$name" = dv7-to-dv81 ] && [ -n "${2:-}" ]; then
+  mkdir -p "$2" || exit 1
+  out=$(cd "$2" && pwd) || exit 1
+  set -- "$1" "$out"
+fi
+
+set -- dv7-to-dv81 "$name" "$@"
+if [ -n "$out" ] && [ "$out" != "$PWD" ]; then
+  set -- -v "$out:$out" "$@"
+fi
+
+exec docker run --rm --init -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" "$@"
